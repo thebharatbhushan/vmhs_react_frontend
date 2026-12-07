@@ -5,6 +5,9 @@ import { Icon, Modal } from "./components/ui";
 import logo from "./assets/logo.webp";
 import Login from "./pages/Login";
 import { DEFAULT_CLASS_MASTER } from "./data/classMaster";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+
 
 // Pages are loaded only when they are opened, so the first screen loads faster.
 const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
@@ -17,6 +20,7 @@ const Notifications = lazy(() => import("./pages/Notifications"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ClassMaster = lazy(() => import("./pages/ClassMaster"));
 const AddStudent = lazy(() => import("./pages/AddStudent"));
+const PhotoUploadPage = lazy(() => import("./pages/PhotoUploadPage"));
 
 // Left side menu. Add a new line here to add a new page.
 // "page" is the id used by navigateToPage() and by the page switch inside App().
@@ -29,6 +33,7 @@ const MENU_ITEMS = [
     { page: "classMaster", icon: "book", label: "Class Master" },
     { page: "leaveRequests", icon: "document", label: "Leave Approvals" },
     { page: "notifications", icon: "bell", label: "Notifications" },
+    { page: "upload", icon: "upload", label: "Upload" },
     { page: "settings", icon: "sliders", label: "Settings" },
 ];
 
@@ -182,7 +187,11 @@ export default function App() {
         pageContent = <LeaveRequests leaveRequests={leaveRequests} setLeaveRequests={setLeaveRequests} showToast={showToast} />;
     } else if (page === "notifications") {
         pageContent = <Notifications leaveRequests={leaveRequests} attendance={attendance} />;
-    } else {
+    }
+    else if (page === "upload") {
+        pageContent = <PhotoUploadPage studentId={101} />
+    }
+    else {
         pageContent = <Settings theme={theme} setTheme={setTheme} />;
     }
 
@@ -190,108 +199,111 @@ export default function App() {
     const pageTitle = activeMenuItem ? activeMenuItem.label : page === "addStudent" ? "Add Student" : "Smart School";
 
     return (
-        <div className="app-layout">
-            {/* ----- Left side menu ----- */}
-            <aside className={isMenuOpen ? "sidebar is-open" : "sidebar"} aria-label="Main menu">
-                <div className="sidebar-brand">
-                    <img src={logo} alt="" width="38" height="38" />
-                    Smart School
+        <>
+            <div className="app-layout">
+                {/* ----- Left side menu ----- */}
+                <aside className={isMenuOpen ? "sidebar is-open" : "sidebar"} aria-label="Main menu">
+                    <div className="sidebar-brand">
+                        <img src={logo} alt="" width="38" height="38" />
+                        Smart School
+                    </div>
+
+                    <nav>
+                        {MENU_ITEMS.map(function (item) {
+                            // "Add Student" belongs to the Student Directory menu item
+                            const isActive = page === item.page || (page === "addStudent" && item.page === "studentDirectory");
+                            return (
+                                <button
+                                    key={item.page}
+                                    className={isActive ? "nav-item is-active" : "nav-item"}
+                                    aria-current={isActive ? "page" : undefined}
+                                    onClick={() => navigateToPage(item.page)}
+                                >
+                                    <Icon name={item.icon} />
+                                    {item.label}
+                                    {item.page === "leaveRequests" && pendingLeaveCount > 0 && <span className="nav-badge">{pendingLeaveCount}</span>}
+                                </button>
+                            );
+                        })}
+                    </nav>
+                </aside>
+                <div className={isMenuOpen ? "sidebar-backdrop is-visible" : "sidebar-backdrop"} onClick={() => setIsMenuOpen(false)} />
+
+                <div className="main-content">
+                    {/* ----- Top bar ----- */}
+                    <header className="top-bar">
+                        <button className="icon-button menu-toggle" aria-label={isMenuOpen ? "Close menu" : "Open menu"} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
+                            <Icon name={isMenuOpen ? "close" : "menu"} />
+                        </button>
+                        <div className="flex-grow">
+                            <h1>{pageTitle}</h1>
+                            <div className="text-muted hide-on-mobile">Smart Public School · Admin</div>
+                        </div>
+                        <button
+                            className="icon-button"
+                            aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                        >
+                            <Icon name={theme === "dark" ? "sun" : "moon"} />
+                        </button>
+                        <button className="icon-button" aria-label={"Notifications" + (pendingLeaveCount ? ", " + pendingLeaveCount + " pending" : "")} onClick={() => navigateToPage("notifications")}>
+                            <Icon name="bell" />
+                            {pendingLeaveCount > 0 && <span className="notification-badge">{pendingLeaveCount}</span>}
+                        </button>
+                        <button className="btn btn--secondary btn--small" onClick={() => setIsLogoutModalOpen(true)}>
+                            <Icon name="logout" size={16} /> <span className="hide-on-mobile">Log out</span>
+                        </button>
+                    </header>
+
+                    {/* ----- Page content ----- */}
+                    <main className="page-content" key={page}>
+                        <Suspense fallback={<PageLoadingFallback />}>{pageContent}</Suspense>
+                    </main>
                 </div>
 
-                <nav>
-                    {MENU_ITEMS.map(function (item) {
-                        // "Add Student" belongs to the Student Directory menu item
+                {/* ----- Bottom tab bar (phones only) ----- */}
+                <nav className="bottom-nav" aria-label="Quick menu">
+                    {BOTTOM_NAV_ITEMS.map(function (item) {
                         const isActive = page === item.page || (page === "addStudent" && item.page === "studentDirectory");
                         return (
                             <button
                                 key={item.page}
-                                className={isActive ? "nav-item is-active" : "nav-item"}
+                                className={isActive ? "bottom-nav__item is-active" : "bottom-nav__item"}
                                 aria-current={isActive ? "page" : undefined}
                                 onClick={() => navigateToPage(item.page)}
                             >
-                                <Icon name={item.icon} />
-                                {item.label}
-                                {item.page === "leaveRequests" && pendingLeaveCount > 0 && <span className="nav-badge">{pendingLeaveCount}</span>}
+                                <Icon name={item.icon} size={22} />
+                                <span>{item.label}</span>
+                                {item.page === "leaveRequests" && pendingLeaveCount > 0 && <span className="notification-badge">{pendingLeaveCount}</span>}
                             </button>
                         );
                     })}
+                    <button className="bottom-nav__item" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
+                        <Icon name="menu" size={22} />
+                        <span>More</span>
+                    </button>
                 </nav>
-            </aside>
-            <div className={isMenuOpen ? "sidebar-backdrop is-visible" : "sidebar-backdrop"} onClick={() => setIsMenuOpen(false)} />
 
-            <div className="main-content">
-                {/* ----- Top bar ----- */}
-                <header className="top-bar">
-                    <button className="icon-button menu-toggle" aria-label={isMenuOpen ? "Close menu" : "Open menu"} aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
-                        <Icon name={isMenuOpen ? "close" : "menu"} />
-                    </button>
-                    <div className="flex-grow">
-                        <h1>{pageTitle}</h1>
-                        <div className="text-muted hide-on-mobile">Smart Public School · Admin</div>
+                {/* ----- Logout confirmation popup ----- */}
+                {isLogoutModalOpen && (
+                    <Modal title="Log out" onClose={closeLogoutModal}>
+                        <h3>Log out?</h3>
+                        <p className="text-muted">You will return to the login screen. Your saved attendance stays on this device.</p>
+                        <div className="flex-row">
+                            <button className="btn btn--danger flex-grow" onClick={handleLogout}>Log out</button>
+                            <button className="btn btn--secondary flex-grow" onClick={closeLogoutModal}>Stay signed in</button>
+                        </div>
+                    </Modal>
+                )}
+
+                {/* ----- Small message popup ----- */}
+                {toast && (
+                    <div className={toast.isError ? "toast toast--error" : "toast"} role="status" aria-live="polite">
+                        {toast.text}
                     </div>
-                    <button
-                        className="icon-button"
-                        aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-                        onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                    >
-                        <Icon name={theme === "dark" ? "sun" : "moon"} />
-                    </button>
-                    <button className="icon-button" aria-label={"Notifications" + (pendingLeaveCount ? ", " + pendingLeaveCount + " pending" : "")} onClick={() => navigateToPage("notifications")}>
-                        <Icon name="bell" />
-                        {pendingLeaveCount > 0 && <span className="notification-badge">{pendingLeaveCount}</span>}
-                    </button>
-                    <button className="btn btn--secondary btn--small" onClick={() => setIsLogoutModalOpen(true)}>
-                        <Icon name="logout" size={16} /> <span className="hide-on-mobile">Log out</span>
-                    </button>
-                </header>
-
-                {/* ----- Page content ----- */}
-                <main className="page-content" key={page}>
-                    <Suspense fallback={<PageLoadingFallback />}>{pageContent}</Suspense>
-                </main>
+                )}
             </div>
-
-            {/* ----- Bottom tab bar (phones only) ----- */}
-            <nav className="bottom-nav" aria-label="Quick menu">
-                {BOTTOM_NAV_ITEMS.map(function (item) {
-                    const isActive = page === item.page || (page === "addStudent" && item.page === "studentDirectory");
-                    return (
-                        <button
-                            key={item.page}
-                            className={isActive ? "bottom-nav__item is-active" : "bottom-nav__item"}
-                            aria-current={isActive ? "page" : undefined}
-                            onClick={() => navigateToPage(item.page)}
-                        >
-                            <Icon name={item.icon} size={22} />
-                            <span>{item.label}</span>
-                            {item.page === "leaveRequests" && pendingLeaveCount > 0 && <span className="notification-badge">{pendingLeaveCount}</span>}
-                        </button>
-                    );
-                })}
-                <button className="bottom-nav__item" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
-                    <Icon name="menu" size={22} />
-                    <span>More</span>
-                </button>
-            </nav>
-
-            {/* ----- Logout confirmation popup ----- */}
-            {isLogoutModalOpen && (
-                <Modal title="Log out" onClose={closeLogoutModal}>
-                    <h3>Log out?</h3>
-                    <p className="text-muted">You will return to the login screen. Your saved attendance stays on this device.</p>
-                    <div className="flex-row">
-                        <button className="btn btn--danger flex-grow" onClick={handleLogout}>Log out</button>
-                        <button className="btn btn--secondary flex-grow" onClick={closeLogoutModal}>Stay signed in</button>
-                    </div>
-                </Modal>
-            )}
-
-            {/* ----- Small message popup ----- */}
-            {toast && (
-                <div className={toast.isError ? "toast toast--error" : "toast"} role="status" aria-live="polite">
-                    {toast.text}
-                </div>
-            )}
-        </div>
+            <ToastContainer position="bottom-right" autoClose={3000} />
+        </>
     );
 }
